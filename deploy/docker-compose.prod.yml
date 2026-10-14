@@ -1,0 +1,14 @@
+# Production database for the bot. Listens on localhost:5433 only (not reachable from the internet).
+# Usage (from the repo root):  POSTGRES_PASSWORD=... docker compose -f deploy/docker-compose.prod.yml up -d
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mytron
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: mytron
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["mtl_chatbot_pgdata:/var/lib/postgresql/data"]
+volumes:
+  mtl_chatbot_pgdata:
