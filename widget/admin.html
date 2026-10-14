@@ -1,0 +1,59 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mytron Inbox</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+:root{--bg:#000;--alt:#1e1e24;--hover:#252530;--bd:#40424d;--muted:#6e7180;--sec:#9da2b3;--pri:#edeff7}
+*{box-sizing:border-box}
+body{font:14px/1.6 Manrope,sans-serif;margin:0;display:grid;grid-template-columns:300px 1fr;height:100vh;background:var(--bg);color:var(--pri)}
+#side{border-right:1px solid var(--bd);overflow:auto;background:var(--bg)}
+#side h1{font-size:15px;margin:0;padding:16px;border-bottom:1px solid var(--bd);display:flex;gap:8px;align-items:center}
+#side h1 i{width:8px;height:8px;border-radius:50%;background:var(--pri)}
+#scopewrap{padding:10px 12px;border-bottom:1px solid var(--bd)}
+select,input[type=text],input:not([type]),button{font:inherit;color:var(--pri);background:var(--alt);border:1px solid var(--bd);border-radius:8px;padding:7px 12px}
+select{width:100%}
+button{cursor:pointer}button:hover{background:var(--hover)}
+button.primary{background:var(--pri);color:#000;border-color:var(--pri);font-weight:700}button.primary:hover{background:#fff}
+#list>div{padding:12px 16px;border-bottom:1px solid var(--bd);cursor:pointer;color:var(--sec)}
+#list>div:hover{background:var(--alt)}#list>div.sel{background:var(--hover);color:var(--pri)}
+#list small{display:block;font:11px 'JetBrains Mono',monospace;color:var(--muted)}
+.badge{background:var(--pri);color:#000;border-radius:999px;padding:0 8px;font-size:11px;font-weight:700;margin-left:6px}
+#main{display:flex;flex-direction:column;min-height:0;min-width:0}
+.bar{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--bd);align-items:center;flex-wrap:wrap}
+#f.bar{border-bottom:0;border-top:1px solid var(--bd)}
+#title{font:13px 'JetBrains Mono',monospace;color:var(--sec)}
+label{color:var(--sec);font-size:13px;display:flex;gap:6px;align-items:center}
+#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.m{padding:9px 12px;border-radius:10px;max-width:70%;white-space:pre-wrap;border:1px solid var(--bd)}
+.customer{background:var(--alt)}.ai{background:var(--bg);color:var(--sec);align-self:flex-end}
+.human{background:var(--pri);color:#000;align-self:flex-end;border-color:var(--pri)}
+#text{flex:1}
+::placeholder{color:var(--muted)}
+@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:200px 1fr}#side{border-right:0;border-bottom:1px solid var(--bd)}}
+</style>
+<div id="side"><h1><i></i>MyTron Labs Inbox</h1><div id="scopewrap"><select id="scope"><option value="needs_human">Needs human</option><option value="human">Human mode</option><option value="all">All</option></select></div><div id="list"></div></div>
+<div id="main"><div class="bar"><b id="title">Select a conversation</b><span style="flex:1"></span>
+<button id="resume">Resume AI</button><button id="resolve" class="primary">Resolve</button><button id="close">Close</button><label><input type="checkbox" id="learn"> approve for learning</label></div>
+<div id="summary" style="display:none;padding:10px 16px;border-bottom:1px solid var(--bd);color:var(--sec);font-size:13px"></div><div id="log"></div>
+<form class="bar" id="f"><input id="name" placeholder="Your name" style="flex:0 0 130px"><input id="text" placeholder="Reply as human…" autocomplete="off"><button class="primary">Send</button></form></div>
+<script>
+let token = sessionStorage.getItem("tok") || prompt("Admin token"); sessionStorage.setItem("tok", token || "");
+let cur = null;
+const $ = id => document.getElementById(id);
+const api = (p, o = {}) => fetch("/admin/api" + p, {...o, headers: {"X-Admin-Token": token, "Content-Type": "application/json"}}).then(async r => { if (!r.ok) { const t = await r.text(); throw new Error(r.status + " " + t); } return r.json(); });
+const mk = (cls, t) => { const d = document.createElement("div"); d.className = cls; d.textContent = t; return d; };
+async function loadList() {
+  const rows = await api("/conversations?scope=" + $("scope").value);
+  $("list").replaceChildren(...rows.map(c => { const d = mk(c.id === cur ? "sel" : "", `${c.channel} chat`); if (c.needs_human) { const b = mk("badge", "needs human"); b.style.display = "inline-block"; d.append(b); } const sm = document.createElement("small"); sm.textContent = `${c.id.split(":")[1].slice(0, 8)} · ${c.state}${c.priority ? " · " + c.priority : ""}${c.reason ? " · " + c.reason : ""}`; d.append(sm); d.onclick = () => { cur = c.id; $("title").textContent = c.id; $("summary").style.display = c.summary ? "block" : "none"; $("summary").textContent = c.summary ? "Case summary: " + c.summary : ""; loadMsgs(); loadList(); }; return d; }));
+}
+async function loadMsgs() {
+  if (!cur) return; const ms = await api(`/conversations/${encodeURIComponent(cur)}/messages`);
+  $("log").replaceChildren(...ms.map(m => mk("m " + m.sender, (m.staff_name ? m.staff_name + ": " : "") + m.content))); $("log").scrollTop = 1e9;
+}
+$("f").onsubmit = async e => { try { await send(e); } catch (err) { alert("Send failed: " + err.message); } };
+async function send(e) { e.preventDefault(); if (!cur || !$("text").value.trim()) return;
+  await api(`/conversations/${encodeURIComponent(cur)}/reply`, {method: "POST", body: JSON.stringify({text: $("text").value, staff_name: $("name").value || "Support"})}); $("text").value = ""; loadMsgs(); }
+$("resume").onclick = async () => { if (cur) { await api(`/conversations/${encodeURIComponent(cur)}/resume`, {method: "POST"}); loadList(); } };
+$("resolve").onclick = async () => { if (cur) { const r = await api(`/conversations/${encodeURIComponent(cur)}/resolve`, {method: "POST", body: JSON.stringify({learn: $("learn").checked})}); alert("Resolved. Learned chunks: " + r.learned_chunks); loadList(); } };
+$("close").onclick = async () => { if (cur && confirm("Close this case?")) { await api(`/conversations/${encodeURIComponent(cur)}/close`, {method: "POST"}); loadList(); } };
+$("scope").onchange = loadList;
+setInterval(() => { loadList().catch(() => {}); loadMsgs().catch(() => {}); }, 4000); loadList().catch(() => alert("Bad admin token"));
+</script>

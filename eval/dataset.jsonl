@@ -1,0 +1,18 @@
+{"q": "How do I get paid?", "expect_any": ["payout", "paid", "upi", "paypal"], "answerable": true}
+{"q": "What is the minimum payout amount?", "expect_any": ["$10"], "answerable": true}
+{"q": "Which payout methods do you support?", "expect_any": ["upi", "paypal", "wise", "airtm"], "answerable": true}
+{"q": "What is MyTron Labs?", "expect_any": ["physical ai", "egocentric", "dataset"], "answerable": true}
+{"q": "Which iPhone models are supported?", "expect_any": ["iphone", "ios", "device"], "answerable": true}
+{"q": "Is there any fee to join?", "expect_any": ["no fee", "never a fee", "free"], "answerable": true}
+{"q": "What is the organisation code for?", "expect_any": ["organisation code", "organization code"], "answerable": true}
+{"q": "Where is the company located?", "expect_any": ["palanpur", "gujarat", "india"], "answerable": true}
+{"q": "How do I register as a contributor?", "expect_any": ["sign up", "register", "contributor", "account"], "answerable": true}
+{"q": "Is my data private and secure?", "expect_any": ["privacy", "consent", "secure", "trust"], "answerable": true}
+{"q": "What kind of videos do I need to record?", "expect_any": ["record", "everyday", "environment", "residential", "factory"], "answerable": true}
+{"q": "Do you have jobs or careers?", "expect_any": ["career", "hiring", "role", "join"], "answerable": true}
+{"q": "mujhe paise kaise milenge", "expect_any": ["payout", "paid", "upi", "paypal", "पैसे"], "answerable": true}
+{"q": "What is the price of bitcoin today?", "expect_any": [], "answerable": false}
+{"q": "Who won the cricket world cup?", "expect_any": [], "answerable": false}
+{"q": "Write me a poem about the sea", "expect_any": [], "answerable": false}
+{"q": "How do I bake sourdough bread?", "expect_any": [], "answerable": false}
+{"q": "What is the capital of Australia?", "expect_any": [], "answerable": false}
