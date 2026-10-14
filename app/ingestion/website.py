@@ -2,6 +2,8 @@
 
   uv run python -m app.ingestion.website https://www.mytronlabs.com --dry-run   # preview, no API/DB
   uv run python -m app.ingestion.website https://www.mytronlabs.com             # crawl + embed + store
+  uv run python -m app.ingestion.website https://www.mytronlabs.com --also https://mytronlabs.com/welcome
+      # --also: pages that nothing links to (e.g. ad landing pages); repeatable. Needed on EVERY re-crawl, because a crawl replaces all website chunks.
 
 Re-running refreshes pages: old chunks for each URL are replaced, pages that vanished are removed.
 """
@@ -53,10 +55,10 @@ async def sitemap_urls(client: httpx.AsyncClient, base: str) -> list[str]:
         return []
 
 
-async def crawl(base: str) -> dict[str, str]:
+async def crawl(base: str, extra: list[str] | None = None) -> dict[str, str]:
     """-> {url: html}. Sitemap first, then internal links; honours robots.txt."""
     host = urlparse(base).netloc.removeprefix("www.")
-    same = lambda u: urlparse(u).netloc.removeprefix("www.") == host
+    same = lambda u: urlparse(u).netloc.removeprefix("www.") == host  # "mytronlabs.com" and "www." count as the same site
     pages: dict[str, str] = {}
     async with httpx.AsyncClient(headers={"User-Agent": UA}, follow_redirects=True, timeout=20) as client:
         try:
@@ -64,7 +66,7 @@ async def crawl(base: str) -> dict[str, str]:
         except httpx.HTTPError:
             disallowed = []
         allowed = lambda u: not any(urlparse(u).path.startswith(d.rstrip("*")) for d in disallowed)
-        queue = [norm(base)] + [norm(u) for u in await sitemap_urls(client, base)]
+        queue = [norm(base)] + [norm(u) for u in (extra or [])] + [norm(u) for u in await sitemap_urls(client, base)]
         seen: set[str] = set()
         while queue and len(pages) < MAX_PAGES:
             url = queue.pop(0)
@@ -130,8 +132,8 @@ def extract_chunks(url: str, html: str) -> list[dict]:
     return chunks
 
 
-async def run(base: str, dry_run: bool) -> None:
-    pages = await crawl(base)
+async def run(base: str, dry_run: bool, extra: list[str] | None = None) -> None:
+    pages = await crawl(base, extra)
     items = [(u, c) for u, h in pages.items() for c in extract_chunks(u, h)]
     print(f"crawled {len(pages)} pages -> {len(items)} chunks")
     for u in pages:
@@ -162,5 +164,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("url")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--also", action="append", default=[], help="extra page URL that is not linked from the site (repeatable)")
     a = ap.parse_args()
-    asyncio.run(run(a.url, a.dry_run))
+    asyncio.run(run(a.url, a.dry_run, a.also))
